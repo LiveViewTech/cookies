@@ -1,0 +1,227 @@
+version: 1
+facts:
+  languages:
+    - id: lang-javascript
+      value: JavaScript
+      evidence:
+        - package.json#main
+        - index.js
+    - id: lang-java
+      value: Java
+      evidence:
+        - android/src/main/java/com/reactnativecommunity/cookies/CookieManagerModule.java
+    - id: lang-objective-c
+      value: Objective-C
+      evidence:
+        - ios/RNCookieManagerIOS/RNCookieManagerIOS.m
+        - react-native-cookies.podspec
+    - id: lang-typescript
+      value: TypeScript
+      evidence:
+        - index.d.ts
+        - package.json#types
+  frameworks:
+    - id: fw-react-native
+      value: React Native
+      evidence:
+        - package.json#peerDependencies
+        - index.js
+        - README.md
+    - id: fw-android-library
+      value: Android Gradle library (com.android.library)
+      evidence:
+        - android/build.gradle
+    - id: fw-cocoapods
+      value: CocoaPods
+      evidence:
+        - react-native-cookies.podspec
+  commands:
+    - id: cmd-lint
+      name: lint
+      value: eslint index.js
+      evidence:
+        - package.json#scripts.lint
+    - id: cmd-semantic-release
+      name: semantic-release
+      value: semantic-release
+      evidence:
+        - package.json#scripts.semantic-release
+  entry_points:
+    - id: entry-index-js
+      value: index.js
+      evidence:
+        - package.json#main
+        - index.js
+    - id: entry-android-module
+      value: android/src/main/java/com/reactnativecommunity/cookies/CookieManagerModule.java
+      evidence:
+        - android/src/main/java/com/reactnativecommunity/cookies/CookieManagerModule.java
+        - android/src/main/java/com/reactnativecommunity/cookies/CookieManagerPackage.java
+    - id: entry-ios-module
+      value: ios/RNCookieManagerIOS/RNCookieManagerIOS.m
+      evidence:
+        - ios/RNCookieManagerIOS/RNCookieManagerIOS.m
+        - ios/RNCookieManagerIOS/RNCookieManagerIOS.h
+        - react-native-cookies.podspec
+  components:
+    - id: comp-android
+      name: android
+      path: android
+      evidence:
+        - android/build.gradle
+        - android/src/main/java/com/reactnativecommunity/cookies/CookieManagerModule.java
+        - android/src/main/AndroidManifest.xml
+    - id: comp-ios
+      name: ios
+      path: ios
+      evidence:
+        - ios/RNCookieManagerIOS/RNCookieManagerIOS.m
+        - ios/RNCookieManagerIOS.xcodeproj/project.pbxproj
+        - react-native-cookies.podspec
+  dependencies:
+    - id: dep-invariant
+      name: invariant
+      type: external
+      evidence:
+        - package.json
+        - index.js
+    - id: dep-react-native
+      name: react-native
+      type: external
+      evidence:
+        - package.json#peerDependencies
+        - android/build.gradle
+        - react-native-cookies.podspec
+    - id: dep-eslint
+      name: eslint
+      type: external
+      evidence:
+        - package.json
+        - .eslintrc
+    - id: dep-semantic-release
+      name: semantic-release
+      type: external
+      evidence:
+        - package.json
+        - .releaserc
+  external_services:
+    - id: svc-npm-registry
+      value: npm registry
+      evidence:
+        - package.json#scripts.semantic-release
+        - .releaserc
+        - .circleci/config.yml
+  testing:
+    - id: test-eslint
+      framework: ESLint
+      evidence:
+        - package.json#scripts.lint
+        - .circleci/config.yml
+        - .eslintrc
+analysis:
+  purpose:
+    value: "Cookie Manager for React Native — a native-module library that lets JS apps get, set, clear, and flush HTTP cookies on iOS and Android (including optional WKHTTPCookieStore via useWebKit)."
+    confidence: high
+    evidence_refs:
+      - lang-javascript
+      - fw-react-native
+      - entry-index-js
+      - entry-android-module
+      - entry-ios-module
+  architecture:
+    value: "JS facade in index.js selects RNCookieManagerIOS or RNCookieManagerAndroid via Platform.OS and NativeModules, then forwards cookie APIs. Android uses android.webkit.CookieManager; iOS uses NSHTTPCookieStorage or WKHTTPCookieStore when useWebKit is true. Packaged as an npm library with CocoaPods (react-native-cookies.podspec) and an Android library module."
+    confidence: high
+    evidence_refs:
+      - entry-index-js
+      - comp-android
+      - comp-ios
+      - fw-react-native
+      - fw-cocoapods
+  patterns:
+    - id: pattern-platform-native-bridge
+      value: "Platform.OS + NativeModules selects the platform CookieManager; invariant fails fast if the native module is missing."
+      confidence: high
+      evidence_refs:
+        - entry-index-js
+        - dep-invariant
+        - fw-react-native
+    - id: pattern-usewkit-dual-store
+      value: "iOS cookie APIs take useWebKit to choose NSHTTPCookieStorage vs WKHTTPCookieStore (iOS 11+); Android accepts the flag but ignores it."
+      confidence: high
+      evidence_refs:
+        - entry-ios-module
+        - entry-android-module
+        - entry-index-js
+    - id: pattern-semantic-release-ci
+      value: "CircleCI runs yarn lint on all branches and yarn semantic-release on master after analyse_js, driven by .releaserc plugins."
+      confidence: high
+      evidence_refs:
+        - cmd-lint
+        - cmd-semantic-release
+        - svc-npm-registry
+  component_notes:
+    - ref: comp-android
+      purpose: "Android React Native library module wrapping android.webkit.CookieManager; registers RNCookieManagerAndroid via CookieManagerPackage."
+      confidence: high
+    - ref: comp-ios
+      purpose: "iOS RCTBridgeModule implementing cookie CRUD against NSHTTPCookieStorage and optional WKHTTPCookieStore."
+      confidence: high
+  service_notes:
+    - ref: svc-npm-registry
+      purpose: "Publish target for @react-native-cookies/cookies via semantic-release."
+      integration: "CircleCI release job on master runs yarn semantic-release; .releaserc publishes npm/GitHub and commits package.json version bumps."
+      confidence: high
+  dangerous_areas:
+    - id: danger-ios-cookie-store-split
+      value: "iOS dual cookie stores (NSHTTPCookieStorage vs WKHTTPCookieStore)"
+      reason: "Passing the wrong useWebKit value reads/writes a different store than WebViews/network clients, so cookies appear missing or stale."
+      confidence: high
+      evidence_refs:
+        - entry-ios-module
+        - entry-index-js
+    - id: danger-android-unsupported-apis
+      value: "Android rejects getAll and clearByName"
+      reason: "Those methods promise-reject on Android; JS callers that assume iOS parity will fail at runtime."
+      confidence: high
+      evidence_refs:
+        - entry-android-module
+        - entry-index-js
+    - id: danger-release-swallows-errors
+      value: "CI release uses yarn semantic-release || true"
+      reason: "A failed publish still exits green on master, which can hide release breakage."
+      confidence: high
+      evidence_refs:
+        - svc-npm-registry
+        - cmd-semantic-release
+  questions:
+    - id: q-repo-upstream-divergence
+      question: "This GitHub remote is LiveViewTech/cookies while package.json/README still describe react-native-cookies/cookies — what is the intended upstream relationship and publish ownership?"
+      area: ownership
+      priority: high
+      evidence_refs:
+        - svc-npm-registry
+    - id: q-stale-error-package-name
+      question: "index.js invariant messages still say @react-native-community/cookies though the package is @react-native-cookies/cookies — intentional compatibility or leftover rename debt?"
+      area: js-bridge
+      priority: medium
+      evidence_refs:
+        - entry-index-js
+    - id: q-android-getfromresponse-noop
+      question: "Android getFromResponse resolves the url string and does not fetch headers — is that intentional API parity stub or incomplete port?"
+      area: android
+      priority: medium
+      evidence_refs:
+        - entry-android-module
+    - id: q-no-automated-tests
+      question: "CI only runs ESLint on index.js; there is no Jest/XCTest/instrumented suite — is native behavior covered elsewhere or accepted as untested?"
+      area: testing
+      priority: medium
+      evidence_refs:
+        - test-eslint
+        - cmd-lint
+    - id: q-jcenter-still-used
+      question: "android/build.gradle still lists jcenter() repositories — is that still required for consumers or should it move fully to mavenCentral/google?"
+      area: android-build
+      priority: low
+      evidence_refs:
+        - comp-android
