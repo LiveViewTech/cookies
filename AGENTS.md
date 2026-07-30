@@ -8,7 +8,6 @@ Cookie Manager for React Native — JS API over native cookie stores so apps can
 - Stack: JavaScript bridge + Java (Android) + Objective-C (iOS); types in `index.d.ts`
 - Peer: `react-native` >= 0.60.2
 - Platforms: iOS and Android only (see `README.md`)
-- Subdocs: `android/AGENTS.md`, `ios/AGENTS.md`
 
 ## Commands
 
@@ -31,8 +30,8 @@ No unit/integration test script in `package.json`. CI (`.circleci/config.yml`) r
 ## Directory Map
 
 - `index.js`, `index.d.ts` — JS facade + TypeScript types
-- `android/` → see `android/AGENTS.md`
-- `ios/` → see `ios/AGENTS.md`
+- `android/` — Java library module (`CookieManagerModule` / `RNCookieManagerAndroid`)
+- `ios/` — Objective-C module (`RNCookieManagerIOS`); sources via root podspec
 - `react-native-cookies.podspec` — CocoaPods pod for iOS sources
 - `.circleci/config.yml` — lint + npm publish workflow
 - `.releaserc` — semantic-release plugin chain
@@ -41,5 +40,7 @@ No unit/integration test script in `package.json`. CI (`.circleci/config.yml`) r
 
 - **iOS store split:** `useWebKit=false` → `NSHTTPCookieStorage`; `true` → `WKHTTPCookieStore` (iOS 11+). Wrong flag looks like “cookie missing.”
 - **Android:** `getAll` / `clearByName` promise-reject; `useWebKit` is accepted and unused.
+- **Domain on set:** cookie `domain` must match the URL host or native set rejects/throws.
+- **`getFromResponse`:** Android stubs with `promise.resolve(url)`; iOS fetches via `NSURLConnection` and stores `Set-Cookie`.
 - **Release CI:** `yarn semantic-release || true` can hide publish failures on master.
 - Invariant strings in `index.js` still say `@react-native-community/cookies` (package is `@react-native-cookies/cookies`).
